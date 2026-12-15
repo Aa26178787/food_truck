@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>푸드트럭 모바일 주문</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="customer">
+  <div class="phone">
+    <header class="c-head">
+      <div style="flex:1;min-width:0">
+        <h1 id="truck-name" class="name">[트럭 이름]</h1>
+        <p class="sub">모바일 주문</p>
+      </div>
+      <button id="open-lookup" class="btn link" type="button">내 주문 조회</button>
+    </header>
+
+    <!-- 1. 메뉴 고르기 -->
+    <section id="view-menu" class="c-view">
+      <div class="c-body">
+        <p id="closed-notice" class="notice" role="status" hidden></p>
+        <p id="cart-notice" class="notice alert" role="alert" hidden></p>
+        <div id="my-order" class="notice" style="display:flex;align-items:center;gap:8px" hidden>
+          <span style="flex:1">진행 중인 주문 <strong id="my-order-no"></strong></span>
+          <button id="open-my-order" class="btn link" type="button">상태 보기</button>
+        </div>
+        <div id="menu-list" style="display:flex;flex-direction:column;gap:10px" aria-live="polite"></div>
+        <p id="menu-error" class="error" hidden></p>
+      </div>
+      <div class="c-foot">
+        <button id="go-payment" class="btn primary" type="button" disabled>메뉴를 골라 주세요</button>
+      </div>
+    </section>
+
+    <!-- 2. 결제 -->
+    <section id="view-payment" class="c-view" hidden>
+      <div class="c-body wide">
+        <div><button id="back-to-menu" class="btn link" type="button" style="padding:0">← 메뉴로</button></div>
+        <h2 class="c-title">결제</h2>
+        <div id="payment-lines"></div>
+        <p class="label">결제수단</p>
+        <div id="payment-methods" class="segs" role="group" aria-label="결제수단">
+          <button type="button" class="seg" data-value="CARD" aria-pressed="true">카드</button>
+          <button type="button" class="seg" data-value="TRANSFER" aria-pressed="false">계좌이체</button>
+        </div>
+        <p class="hint">결제하기를 누르면 결제 창이 열려요. 결제 창은 60초 안에 마쳐야 하고, 시간이 지나면 주문이 접수되지 않아요.</p>
+      </div>
+      <div class="c-foot">
+        <button id="pay" class="btn primary" type="button">결제하기</button>
+      </div>
+    </section>
+
+    <!-- 3. 결제 완료 -->
+    <section id="view-paid" class="c-view" hidden>
+      <div class="paid">
+        <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+          <circle cx="36" cy="36" r="36" fill="#DCFCE7"/>
+          <path d="M22 37 L32 47 L51 27" fill="none" stroke="#16A34A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h2 id="paid-title">결제되었습니다</h2>
+        <p>주문번호 <strong id="paid-order-no"></strong></p>
+        <p id="paid-sub" class="hint">잠시 후 주문 상태 화면으로 넘어가요.</p>
+      </div>
+      <div class="c-foot">
+        <button id="go-status" class="btn primary" type="button">주문 상태 보기</button>
+      </div>
+    </section>
+
+    <!-- 4. 주문 상태 -->
+    <section id="view-status" class="c-view" hidden>
+      <div class="c-body wide">
+        <div class="order-hero">
+          <p class="lbl">주문번호</p>
+          <p id="status-order-no" class="no"></p>
+          <span id="status-channel" class="badge"></span>
+        </div>
+        <ol id="status-steps" class="steps" aria-label="진행 단계">
+          <li data-step="0"><span class="dot">1</span>접수</li>
+          <li data-step="1"><span class="dot">2</span>조리 중</li>
+          <li data-step="2"><span class="dot">3</span>완료</li>
+        </ol>
+        <p id="status-box" class="status-box" role="status" aria-live="polite"></p>
+        <div id="status-transfer" hidden>
+          <div class="account">
+            <div class="row"><span class="k">은행</span><span id="st-bank" class="v"></span></div>
+            <div class="row"><span class="k">계좌번호</span><span id="st-account" class="v"></span>
+              <button class="btn copy-account" type="button">복사</button></div>
+            <div class="row"><span class="k">예금주</span><span id="st-holder" class="v"></span></div>
+            <div class="row"><span class="k">입금할 금액</span><span id="st-amount" class="v"></span></div>
+          </div>
+          <p id="st-deadline" class="hint" style="margin-top:8px"></p>
+        </div>
+        <div class="detail-box">
+          <p id="status-detail-title" class="ttl"></p>
+          <div id="status-lines" style="display:flex;flex-direction:column;gap:4px"></div>
+          <p id="status-total" class="meta"></p>
+        </div>
+        <p class="hint">이 화면은 새로 고침 없이 자동으로 바뀌어요.</p>
+        <p id="status-error" class="error" role="alert" hidden></p>
+      </div>
+      <div class="c-foot">
+        <button id="status-lookup" class="btn" type="button">다른 번호 조회</button>
+        <button id="new-order" class="btn dark" type="button">메뉴로</button>
+      </div>
+    </section>
+
+    <!-- 5. 주문번호로 조회 -->
+    <section id="view-lookup" class="c-view" hidden>
+      <form id="lookup-form" class="c-view" novalidate>
+        <div class="c-body wide">
+          <h2 class="c-title">내 주문 조회</h2>
+          <p class="hint">주문할 때 받은 번호를 넣으면 지금 상태를 볼 수 있어요.</p>
+          <label class="field" for="lookup-input">주문번호
+            <input id="lookup-input" class="input lg" name="orderNo" autocomplete="off" autocapitalize="characters"
+                   maxlength="8" placeholder="예: H-002">
+          </label>
+          <p id="lookup-error" class="error" role="alert" hidden></p>
+          <p class="notice">H로 시작하는 번호는 트럭에서 직접 주문한 번호, M으로 시작하는 번호는 모바일 주문 번호예요. 지금 영업 회차의 주문만 찾을 수 있어요.</p>
+        </div>
+        <div class="c-foot">
+          <button id="lookup-back" class="btn" type="button">메뉴로</button>
+          <button class="btn primary" type="submit">조회</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- 결제 창 (60초) -->
+  <div id="pay-sheet" class="ov sheet-ov" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="grab"></div>
+      <div class="head">
+        <h2 id="sheet-title">카드 결제</h2>
+        <span id="sheet-timer" class="badge lg s-wait">남은 시간 1:00</span>
+      </div>
+      <div id="sheet-bar" class="timer-bar"><div style="width:100%"></div></div>
+      <div class="amount"><span>결제 금액</span><strong id="sheet-amount"></strong></div>
+      <div id="sheet-card">
+        <div class="card-mock">
+          <span class="cap">TEST CARD</span>
+          <div><p class="num">•••• •••• •••• 0000</p><p class="cap">테스트 카드 · 실제 결제 없음</p></div>
+        </div>
+        <p class="hint" style="margin-top:10px">테스트 버전이라 실제로 돈이 나가지 않아요. 승인하기를 누르면 결제가 끝나요.</p>
+      </div>
+      <div id="sheet-transfer" hidden>
+        <div class="account">
+          <div class="row"><span class="k">은행</span><span id="sh-bank" class="v"></span></div>
+          <div class="row"><span class="k">계좌번호</span><span id="sh-account" class="v"></span>
+            <button class="btn copy-account" type="button">복사</button></div>
+          <div class="row"><span class="k">예금주</span><span id="sh-holder" class="v"></span></div>
+        </div>
+        <p class="hint" style="margin-top:10px">위 계좌로 결제 금액을 보낸 뒤 '입금 완료했어요'를 눌러 주세요. 트럭에서 입금을 확인하면 조리를 시작해요.</p>
+      </div>
+      <p id="sheet-error" class="error" role="alert" hidden></p>
+      <div class="row">
+        <button id="sheet-cancel" class="btn" type="button">취소</button>
+        <button id="sheet-confirm" class="btn primary" type="button">승인하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 결제 시간 임박 -->
+  <div id="hurry" class="ov" hidden>
+    <div class="modal center" role="alertdialog" aria-modal="true" aria-labelledby="hurry-title">
+      <h2 id="hurry-title">결제 시간이 0:20 남았어요</h2>
+      <p>시간 안에 결제를 마치지 않으면 주문이 접수되지 않아요.</p>
+      <div class="row" style="width:100%"><button id="hurry-ok" class="btn primary" type="button">계속 결제하기</button></div>
+    </div>
+  </div>
+
+  <!-- 결제 시간 초과 -->
+  <div id="timeout" class="ov" hidden>
+    <div class="modal center" role="alertdialog" aria-modal="true" aria-labelledby="timeout-title">
+      <h2 id="timeout-title">결제 시간이 지났어요</h2>
+      <p>주문은 접수되지 않았어요. 담은 메뉴는 그대로 있으니 다시 결제할 수 있어요.</p>
+      <div class="row" style="width:100%">
+        <button id="timeout-menu" class="btn" type="button">메뉴로</button>
+        <button id="timeout-retry" class="btn primary" type="button">다시 결제하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/customer.js"></script>
+</body>
+</html>

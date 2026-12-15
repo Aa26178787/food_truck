@@ -1,0 +1,70 @@
+name: food_truck
+
+# DB는 PostgreSQL이다.
+# - AWS: .env의 DATABASE_URL에 RDS 엔드포인트를 적고 그대로 `docker compose up -d --build` (db 컨테이너는 뜨지 않음)
+# - 로컬: .env에 COMPOSE_PROFILES=localdb를 두면 RDS 대신 postgres 컨테이너를 함께 띄운다
+
+services:
+  api:
+    build: ./api
+    image: food_truck_api
+    container_name: food_truck_api
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://foodtruck:${DB_PASSWORD:-foodtruck}@db:5432/foodtruck}
+      OPERATOR_PIN: ${OPERATOR_PIN:-}
+      SECRET_KEY: ${SECRET_KEY:-}
+      TRANSFER_TIMEOUT_MINUTES: ${TRANSFER_TIMEOUT_MINUTES:-10}
+      TRUCK_NAME: ${TRUCK_NAME:-}
+      TRANSFER_BANK: ${TRANSFER_BANK:-}
+      TRANSFER_ACCOUNT: ${TRANSFER_ACCOUNT:-}
+      TRANSFER_HOLDER: ${TRANSFER_HOLDER:-}
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false  # localdb 프로필을 켰을 때만 기다린다 (RDS면 무시)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  nginx:
+    build: ./nginx
+    image: food_truck_web
+    container_name: food_truck_web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # 로컬 개발용 PostgreSQL. AWS에서는 RDS를 쓰므로 켜지 않는다
+  db:
+    image: postgres:16-alpine
+    container_name: food_truck_db
+    profiles: ["localdb"]
+    environment:
+      POSTGRES_DB: foodtruck
+      POSTGRES_USER: foodtruck
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-foodtruck}
+      TZ: Asia/Seoul
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foodtruck -d foodtruck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  # 예전 SQLite 파일이 든 볼륨. 옮긴 뒤에도 백업으로 남겨 둔다 (api/migrate_sqlite.py)
+  data:
+  pgdata:
+
+networks:
+  default:
+    name: food_truck_net

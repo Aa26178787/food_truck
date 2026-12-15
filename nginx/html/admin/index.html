@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>푸드트럭 운영</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <!-- 잠금 화면 -->
+  <div id="lock" class="op-lock">
+    <form id="login-form" class="lock-card">
+      <h2>운영자 화면 잠금</h2>
+      <p>운영자 PIN을 입력해 주세요.</p>
+      <input id="pin" class="input" type="password" inputmode="numeric" autocomplete="current-password" aria-label="운영자 PIN" required>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button class="btn primary big" type="submit">잠금 해제</button>
+    </form>
+  </div>
+
+  <div id="panel" hidden>
+    <header class="op-head">
+      <h1 id="truck-name" class="name">[트럭 이름] 운영</h1>
+      <span id="session-badge" class="badge lg s-off">영업 상태 확인 중…</span>
+      <span class="grow"></span>
+      <button id="open-settings" class="btn" type="button" aria-pressed="false">설정</button>
+      <button id="logout" class="btn" type="button">잠금</button>
+    </header>
+    <p id="session-error" class="notice alert op-banner" role="alert" hidden></p>
+
+    <main class="op-main">
+      <!-- 현장 주문 (T-03, ORD-01·02) -->
+      <section data-panel="counter" class="counter">
+        <div class="tiles-area">
+          <p id="counter-closed" class="notice" hidden></p>
+          <div id="counter-issued" class="issued" role="status" hidden>
+            <div><p class="lbl">방금 발급</p><p id="issued-no" class="no"></p></div>
+            <p id="issued-txt" class="txt"></p>
+          </div>
+          <div id="counter-menus" class="tiles"></div>
+          <p id="counter-menu-error" class="error" hidden></p>
+        </div>
+        <aside class="ticket" aria-label="현장 주문서">
+          <h2>현장 주문서</h2>
+          <div id="counter-lines" style="display:flex;flex-direction:column;gap:12px"></div>
+          <p id="counter-empty" class="hint">왼쪽 메뉴를 누르면 담겨요.</p>
+          <div class="grow"></div>
+          <div class="total"><span>합계</span><strong id="counter-total">0원</strong></div>
+          <p class="label">결제수단</p>
+          <div id="counter-methods" class="segs" role="group" aria-label="결제수단">
+            <button type="button" class="seg" data-value="CARD" aria-pressed="true">카드</button>
+            <button type="button" class="seg" data-value="TRANSFER" aria-pressed="false">계좌이체</button>
+          </div>
+          <p id="counter-error" class="error" role="alert" hidden></p>
+          <button id="counter-submit" class="btn primary big block" type="button" disabled>영업 시작 전</button>
+          <button id="counter-clear" class="btn link" type="button">주문서 비우기</button>
+        </aside>
+      </section>
+
+      <!-- 설정: 주문 현황 · 영업 · 메뉴 · 내역. 메인(현장 주문)과 나눠 오른쪽 위 '설정'으로 연다 -->
+      <section data-panel="settings" class="op-pad" hidden>
+        <div class="set-top">
+          <button id="close-settings" class="btn link" type="button">← 현장 주문으로</button>
+        </div>
+        <nav class="segs set-nav" aria-label="설정 메뉴">
+          <button type="button" class="seg" data-sub="orders" aria-pressed="true" id="orders-tab">주문 현황</button>
+          <button type="button" class="seg" data-sub="business" aria-pressed="false">영업</button>
+          <button type="button" class="seg" data-sub="menus" aria-pressed="false">메뉴 관리</button>
+          <button type="button" class="seg" data-sub="history" aria-pressed="false">내역 조회</button>
+        </nav>
+
+      <!-- 주문 관리 (T-06, PAY-02·04, QUE-01·02·05, CUS-04) -->
+      <div data-sub-panel="orders" class="sub-pad">
+        <p class="hint">주문은 결제된 순서대로 쌓여요. 2초마다 새 주문을 확인해요. 잘못 누른 단계는 점선 버튼으로 한 단계 되돌릴 수 있어요.</p>
+        <p id="orders-error" class="error" role="alert" hidden></p>
+        <div id="board" class="board"></div>
+        <details class="picked">
+          <summary>픽업 완료 <span id="count-PICKED_UP">0</span>건 · 잘못 누른 주문 되돌리기</summary>
+          <div id="list-PICKED_UP" class="grid"></div>
+        </details>
+      </div>
+
+      <!-- 영업 시작·종료 (T-10, MNU-04) -->
+      <div data-sub-panel="business" class="set-card" hidden>
+        <h3>영업</h3>
+        <p id="session-desc" class="hint">영업 상태를 확인하고 있어요.</p>
+        <div class="row">
+          <button id="session-toggle" class="btn big" type="button" disabled>…</button>
+          <button id="session-resume" class="btn dark big" type="button" hidden>주문 다시 받기</button>
+        </div>
+      </div>
+
+      <!-- 메뉴 관리 (MNU-01, T-02, STK-05) -->
+      <div data-sub-panel="menus" class="sub-pad" hidden>
+        <form id="menu-add-form" class="add-card">
+          <h3>메뉴 추가</h3>
+          <label class="field name">이름 <input class="input" name="name" maxlength="30" required></label>
+          <label class="field">가격(원) <input class="input" name="price" type="number" inputmode="numeric" min="0" max="1000000" step="100" required></label>
+          <label class="field">남은 수량 <input class="input" name="stock" type="number" inputmode="numeric" min="0" max="9999" placeholder="제한 없음"></label>
+          <button class="btn primary" type="submit">추가</button>
+        </form>
+        <p id="menus-error" class="error" role="alert" hidden></p>
+        <p class="hint">품절·판매는 버튼 한 번으로 바뀌고, 손님 화면에 몇 초 안에 반영돼요. 남은 수량이 0이 되면 자동으로 품절돼요.</p>
+        <div id="menu-admin-list" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+
+      <!-- 내역 조회 (T-08, HIS-01·03·04) -->
+      <div data-sub-panel="history" class="sub-pad" hidden>
+        <form id="history-form" class="hist-bar">
+          <span class="ttl">날짜 (KST)</span>
+          <button id="history-prev" class="btn square" type="button" aria-label="전날">‹</button>
+          <input id="history-date" class="input" type="date" aria-label="날짜" required>
+          <button id="history-next" class="btn square" type="button" aria-label="다음 날">›</button>
+          <button id="history-today" class="seg" type="button">오늘</button>
+        </form>
+        <form id="history-filter" class="filters" aria-label="내역 검색">
+          <label class="field">주문번호 <input class="input narrow" name="orderNo" placeholder="M-001" autocomplete="off"></label>
+          <label class="field">상태 <select class="input" name="status"><option value="">전체</option></select></label>
+          <label class="field">결제수단 <select class="input" name="method"><option value="">전체</option><option value="CARD">카드</option><option value="TRANSFER">계좌이체</option></select></label>
+          <label class="field">메뉴 <select class="input" name="menu"><option value="">전체</option></select></label>
+          <label class="field">금액부터 <input class="input narrow" name="min" type="number" min="0" placeholder="0"></label>
+          <label class="field">금액까지 <input class="input narrow" name="max" type="number" min="0" placeholder="제한 없음"></label>
+          <button class="btn" type="reset">검색 지우기</button>
+        </form>
+        <p id="history-error" class="error" role="alert" hidden></p>
+        <div id="history-result" style="display:flex;flex-direction:column;gap:28px" aria-live="polite"></div>
+      </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 영업 시작: 메뉴별 판매 가능 수량 입력 (STK-01, MNU-03) -->
+  <div id="start-ov" class="ov" hidden>
+    <form id="start-form" class="modal" novalidate role="dialog" aria-modal="true" aria-labelledby="start-title">
+      <h2 id="start-title">영업을 시작할까요?</h2>
+      <p>오늘 준비한 재료로 만들 수 있는 수량을 적어 주세요. 비우면 제한 없이 팔아요. 시작하면 손으로 걸어 둔 품절은 풀려요.</p>
+      <div id="start-stocks"></div>
+      <p id="start-error" class="error" role="alert" hidden></p>
+      <div class="row">
+        <button id="start-cancel" class="btn" type="button">취소</button>
+        <button class="btn primary" type="submit">영업 시작</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>
